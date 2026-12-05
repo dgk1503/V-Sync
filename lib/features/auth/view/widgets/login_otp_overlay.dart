@@ -624,11 +624,8 @@ void _requestOtpKeyboard(FocusNode focusNode) {
   }
 }
 
-/// Six boxes over a single invisible text field.
-///
-/// Hand-rolled rather than `Pinput`, which registers a
-/// `RestorableTextEditingController` and asserts when built inside an overlay
-/// rather than a route.
+/// One field for the code VTOP emails: any letters, digits and symbols, up to
+/// 16 characters (it used to be six digits in six boxes).
 class _OtpField extends ConsumerWidget {
   final TextEditingController controller;
   final FocusNode focusNode;
@@ -642,128 +639,79 @@ class _OtpField extends ConsumerWidget {
     required this.hasError,
   });
 
-  static const int _length = 6;
+  static const int _maxLength = 16;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final notifier = ref.read(loginOtpChallengeProvider.notifier);
-
-    return ValueListenableBuilder<TextEditingValue>(
-      valueListenable: controller,
-      builder: (context, value, _) {
-        final digits = value.text.characters.toList();
-        final focused = focusNode.hasFocus && enabled;
-
-        return GestureDetector(
-          // Taps on the boxes are handled here, and the field itself is kept out
-          // of the hit-test path (`IgnorePointer` below) so no recognizer of its
-          // own can claim the tap first.
-          //
-          // This is the state the user is in after reading the code in Gmail:
-          // the field still holds focus while the OS has dismissed the
-          // keyboard, and focusing a focused node does nothing. Asking for the
-          // keyboard has to happen on every tap, unconditionally, rather than
-          // depending on what `EditableText` decides to do with the tap.
-          behavior: HitTestBehavior.opaque,
-          onTap: enabled ? () => _requestOtpKeyboard(focusNode) : null,
-          child: Stack(
-            children: [
-              Positioned.fill(
-                child: IgnorePointer(
-                  child: Opacity(
-                    opacity: 0,
-                    child: TextField(
-                      controller: controller,
-                      focusNode: focusNode,
-                      enabled: enabled,
-                      keyboardType: TextInputType.number,
-                      textInputAction: TextInputAction.done,
-                      maxLength: _length,
-                      autofillHints: const [AutofillHints.oneTimeCode],
-                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                      onSubmitted: (value) => notifier.submitOtp(value),
-                    ),
-                  ),
-                ),
-              ),
-              // The boxes share whatever width is available rather than sitting
-              // at a fixed 46 each: six fixed boxes plus gaps need 306px, which
-              // does not fit inside the card on a 360dp screen, and the row
-              // overflowed it. Centred and capped so it does not stretch across
-              // a tablet either.
-              Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 320),
-                  child: Row(
-                    children: [
-                      for (var i = 0; i < _length; i++) ...[
-                        if (i > 0) const SizedBox(width: 6),
-                        // Width flexes, height is fixed. An AspectRatio here
-                        // is not an option: this Row is a non-positioned child
-                        // of a Stack, which hands it loose constraints, and
-                        // AspectRatio cannot size itself against unbounded
-                        // width.
-                        Expanded(
-                          child: _Box(
-                            digit: i < digits.length ? digits[i] : '',
-                            active: focused && i == digits.length,
-                            error: hasError,
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-}
-
-class _Box extends StatelessWidget {
-  final String digit;
-  final bool active;
-  final bool error;
-
-  const _Box({required this.digit, required this.active, required this.error});
-
-  @override
-  Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final filled = digit.isNotEmpty && !error;
 
-    return Container(
-      height: 56,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: filled ? colors.primary : colors.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: error
-              ? colors.error
-              : filled || active
-              ? colors.primary
-              : colors.outlineVariant,
-          width: error ? 1.2 : 1,
-        ),
-      ),
-      child: Text(
-        digit,
-        style: TextStyle(
-          fontFamily: 'Instrument Sans',
-          fontSize: 22,
-          fontWeight: FontWeight.w500,
-          color: filled ? colors.onPrimary : colors.onSurface,
+    OutlineInputBorder border(Color color, double width) => OutlineInputBorder(
+      borderRadius: BorderRadius.circular(12),
+      borderSide: BorderSide(color: color, width: width),
+    );
+
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 320),
+        child: TextField(
+          controller: controller,
+          focusNode: focusNode,
+          enabled: enabled,
+          // Letters, digits and symbols, with no suggestions or corrections
+          // that would change a code.
+          keyboardType: TextInputType.visiblePassword,
+          textInputAction: TextInputAction.done,
+          textAlign: TextAlign.center,
+          autocorrect: false,
+          enableSuggestions: false,
+          maxLength: _maxLength,
+          autofillHints: const [AutofillHints.oneTimeCode],
+          inputFormatters: [FilteringTextInputFormatter.deny(RegExp(r'\s'))],
+          // Monospace, so 0 / O and l / I can be told apart.
+          style: TextStyle(
+            fontFamily: 'monospace',
+            fontSize: 24,
+            fontWeight: FontWeight.w500,
+            letterSpacing: 2,
+            color: hasError ? colors.error : colors.onSurface,
+          ),
+          decoration: InputDecoration(
+            counterText: '',
+            hintText: 'Enter the code',
+            hintStyle: TextStyle(
+              fontFamily: 'Instrument Sans',
+              fontSize: 16,
+              letterSpacing: 0,
+              color: colors.onSurfaceVariant,
+            ),
+            filled: true,
+            fillColor: colors.surfaceContainerLow,
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 16,
+              vertical: 16,
+            ),
+            enabledBorder: border(
+              hasError ? colors.error : colors.outlineVariant,
+              hasError ? 1.2 : 1,
+            ),
+            disabledBorder: border(colors.outlineVariant, 1),
+            focusedBorder: border(
+              hasError ? colors.error : colors.primary,
+              1.5,
+            ),
+          ),
+          // The keyboard may have been dismissed while the field kept focus
+          // (after reading the code in Gmail); a tap always asks for it again.
+          onTap: enabled ? () => _requestOtpKeyboard(focusNode) : null,
+          onSubmitted: (value) => notifier.submitOtp(value),
         ),
       ),
     );
   }
 }
 
-/// What the automatic reader is doing, as one quiet line above the code boxes.
+/// What the automatic reader is doing, as one quiet line above the code field.
 class _AutoLine extends StatelessWidget {
   const _AutoLine({required this.challenge});
 
