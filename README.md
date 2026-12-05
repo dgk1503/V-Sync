@@ -6,6 +6,13 @@
 
 ---
 
+> **Archived: this is the old Flutter version of VSync.**
+> VSync has been rebuilt as a native Android app in Kotlin, which is faster and is built around the new
+> automatic OTP mechanism. That is the version on Google Play, and it lives in
+> [Aditya-SSR/VSync-Kotlin](https://github.com/Aditya-SSR/VSync-Kotlin).
+> This repository is no longer maintained: it gets no updates and no support. The last Flutter APK
+> (1.5.x) is kept in [Releases](https://github.com/Aditya-SSR/V-Sync/releases) for anyone who still needs it.
+
 ## What it does
 
 VTOP is a portal built for desktop browsers. V-Sync puts the parts students
