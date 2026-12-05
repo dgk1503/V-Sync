@@ -234,9 +234,13 @@ class LoginOtpChallenge extends _$LoginOtpChallenge {
   Future<void> submitOtp(String code, {bool automatic = false}) async {
     if (!state.isActive || state.isBusy) return;
 
-    final sanitized = code.replaceAll(RegExp(r'\D'), '');
-    if (sanitized.length != 6) {
-      state = state.copyWith(errorMessage: 'Please enter a valid 6-digit OTP.');
+    // VTOP's code is no longer six digits: any letters, digits and symbols.
+    final sanitized = code.replaceAll(RegExp(r'\s'), '');
+    if (sanitized.length < 4 || sanitized.length > 16) {
+      state = state.copyWith(
+        errorMessage:
+            'Please enter the code exactly as it appears in the email.',
+      );
       return;
     }
 
